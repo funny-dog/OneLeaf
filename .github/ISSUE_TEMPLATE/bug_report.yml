@@ -1,0 +1,29 @@
+name: Bug 反馈 / Bug Report
+description: 反馈程序缺陷、数据异常或崩溃问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      placeholder: 简要描述遇到的问题与实际表现
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 打开 OneLeaf（快捷键或菜单栏）
+        2. 执行操作...
+        3. 观察到的问题...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境信息 / Environment
+      placeholder: 例如：macOS 15.2 (Apple Silicon) / OneLeaf v1.0.0
+    validations:
+      required: true

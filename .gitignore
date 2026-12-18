@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+build/
+dist/
+*.xcodeproj/
+*.xcworkspace/
+.DS_Store
+*.dmg
+*.zip
+*.sha256
+*.app/
+*.iconset/
+DerivedData/
