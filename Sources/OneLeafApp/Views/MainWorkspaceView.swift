@@ -98,15 +98,16 @@ public struct MainWorkspaceView: View {
     }
 
     private func titleBar(width: CGFloat, standalone: Bool) -> some View {
-        let room = width - (standalone ? 78 + OL.toolButtonSize + 5 + CreateModeSwitcher.width + 5 : 0)
+        let leadingUsed: CGFloat = (standalone ? 78 + OL.toolButtonSize + 5 : 8) + CreateModeSwitcher.width + 5
+        let room = width - leadingUsed
         return HStack(spacing: 5) {
             if standalone {
                 OLIconButton(
                     systemName: "sidebar.left",
                     helpText: "\(appState.t("sidebar.inbox")) (⌘\\)"
                 ) { appState.toggleSidebar() }
-                CreateModeSwitcher(appState: appState)
             }
+            CreateModeSwitcher(appState: appState)
 
             if let active = appState.activeItem {
                 if room >= 292 {

@@ -57,6 +57,7 @@ public final class AppState: ObservableObject {
     /// Newly created sketch kept purely in memory until the user actually draws something.
     @Published public var unsavedSketchDraft: UnsavedSketchDraft? = nil
     @Published public var searchQuery: String = ""
+    @Published public var selectedKindFilter: LeafItemKind? = nil
     @Published public var isSidebarCollapsed: Bool
 
     /// Most recent save failure description, cleared on next successful save.
@@ -110,7 +111,30 @@ public final class AppState: ObservableObject {
     }
 
     public var visibleItems: [LeafItem] {
-        repository.filteredItems(query: searchQuery)
+        repository.filteredItems(query: searchQuery, kind: selectedKindFilter)
+    }
+
+    public var hasActiveFilter: Bool {
+        !searchQuery.isEmpty || selectedKindFilter != nil
+    }
+
+    public func toggleKindFilter(_ kind: LeafItemKind?) {
+        if let kind, selectedKindFilter == kind {
+            selectedKindFilter = nil
+        } else {
+            selectedKindFilter = kind
+        }
+    }
+
+    public func clearFilters() {
+        searchQuery = ""
+        selectedKindFilter = nil
+    }
+
+    private func ensureKindFilterAllows(_ kind: LeafItemKind) {
+        if let filter = selectedKindFilter, filter != kind {
+            selectedKindFilter = nil
+        }
     }
 
     public var activeItem: LeafItem? {
@@ -209,6 +233,7 @@ public final class AppState: ObservableObject {
         }
         do {
             let note = try repository.createOrReuseEmptyNote()
+            ensureKindFilterAllows(.note)
             reloadFromRepository()
             selectItem(note.id)
         } catch {
@@ -223,6 +248,7 @@ public final class AppState: ObservableObject {
         }
         activeItemIdBeforeSketchDraft = activeItemId
         activeItemId = nil
+        ensureKindFilterAllows(.sketch)
         unsavedSketchDraft = UnsavedSketchDraft()
     }
 
@@ -276,6 +302,7 @@ public final class AppState: ObservableObject {
            draft.kind == .note {
             showToast(ToastMessage(text: t("toast.staged_independent")))
         } else if let first = created.first {
+            ensureKindFilterAllows(first.kind)
             selectItem(first.id)
             showToast(ToastMessage(text: t("toast.staged")))
         }
@@ -356,6 +383,7 @@ public final class AppState: ObservableObject {
                 unsavedSketchDraft = nil
                 activeItemIdBeforeSketchDraft = nil
                 lastSaveErrorMessage = nil
+                ensureKindFilterAllows(.sketch)
                 reloadFromRepository()
                 activeItemId = created.id
                 persistWorkspaceActiveItem(created.id)

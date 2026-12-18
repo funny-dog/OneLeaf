@@ -112,4 +112,31 @@ final class RepositoryPersistenceTests: XCTestCase {
         let reloaded = try LeafRepository(baseDirectory: tempRoot)
         XCTAssertEqual(reloaded.item(for: note.id)?.displayTitle, "会议纪要")
     }
+
+    func testFilterByKindAndCombinedSearch() throws {
+        let repo = try LeafRepository(baseDirectory: tempRoot)
+
+        let note = try repo.createOrReuseEmptyNote(initialText: "Roadmap draft")
+        let sketch = try repo.createSketch(document: SketchDocument(elements: [
+            SketchElement(kind: .text, rect: SketchRect(x: 10, y: 10, width: 120, height: 30), text: "Roadmap diagram")
+        ]))
+        let pngData = try XCTUnwrap(SketchRenderer.renderPNGData(document: SketchDocument(elements: [
+            SketchElement(kind: .rectangle, rect: SketchRect(x: 10, y: 10, width: 40, height: 40))
+        ])))
+        let image = try repo.addImage(data: pngData, fileExtension: "png", originalFilename: "roadmap-shot.png")
+        let fileURL = tempRoot.appendingPathComponent("roadmap-spec.pdf")
+        try Data("pdf".utf8).write(to: fileURL)
+        let file = try repo.addFileOrFolder(url: fileURL)
+
+        XCTAssertEqual(Set(repo.filteredItems(kind: nil).map(\.id)), Set([note.id, sketch.id, image.id, file.id]))
+        XCTAssertEqual(repo.filteredItems(kind: .note).map(\.id), [note.id])
+        XCTAssertEqual(repo.filteredItems(kind: .sketch).map(\.id), [sketch.id])
+        XCTAssertEqual(repo.filteredItems(kind: .image).map(\.id), [image.id])
+        XCTAssertEqual(repo.filteredItems(kind: .file).map(\.id), [file.id])
+
+        // Combined kind + query filter
+        XCTAssertEqual(repo.filteredItems(query: "roadmap", kind: .sketch).map(\.id), [sketch.id])
+        XCTAssertEqual(repo.filteredItems(query: "roadmap", kind: .image).map(\.id), [image.id])
+        XCTAssertTrue(repo.filteredItems(query: "diagram", kind: .note).isEmpty)
+    }
 }

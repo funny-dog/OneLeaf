@@ -116,10 +116,13 @@ public final class LeafRepository {
         }
     }
 
-    public func filteredItems(query: String = "") -> [LeafItem] {
+    public func filteredItems(query: String = "", kind: LeafItemKind? = nil) -> [LeafItem] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
         let matched = manifest.items.filter { item in
+            if let kind, item.kind != kind {
+                return false
+            }
             guard !trimmedQuery.isEmpty else { return true }
 
             if let custom = item.customTitle?.lowercased(), custom.contains(trimmedQuery) { return true }

@@ -7,10 +7,39 @@ public struct InboxSidebarView: View {
     public var autoCollapseOnSelect: Bool = false
 
     @State private var hoveredItemId: UUID? = nil
+    @State private var hoveredFilter: FilterOption? = nil
     @FocusState private var searching: Bool
 
+    private enum FilterOption: Hashable, CaseIterable {
+        case all
+        case note
+        case sketch
+        case image
+        case file
+
+        var kind: LeafItemKind? {
+            switch self {
+            case .all: return nil
+            case .note: return .note
+            case .sketch: return .sketch
+            case .image: return .image
+            case .file: return .file
+            }
+        }
+
+        var labelKey: String {
+            switch self {
+            case .all: return "filter.all"
+            case .note: return "kind.note"
+            case .sketch: return "kind.sketch"
+            case .image: return "kind.image"
+            case .file: return "kind.file"
+            }
+        }
+    }
+
     private var filtering: Bool {
-        !appState.searchQuery.isEmpty
+        appState.hasActiveFilter
     }
 
     public var body: some View {
@@ -18,6 +47,7 @@ public struct InboxSidebarView: View {
         VStack(spacing: 0) {
             topHeader
             searchField
+            kindFilterBar
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -38,7 +68,7 @@ public struct InboxSidebarView: View {
                 }
             }
             LeafDivider().opacity(0.65)
-            bottomBar
+            bottomBar(visibleCount: visible.count)
         }
         .onReceive(NotificationCenter.default.publisher(for: .oneLeafFocusSearch)) { _ in
             searching = true
@@ -95,6 +125,62 @@ public struct InboxSidebarView: View {
                 .strokeBorder(searching ? OL.accent.opacity(0.65) : Color.clear, lineWidth: 1)
         )
         .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+    }
+
+    private var kindFilterBar: some View {
+        HStack(spacing: 2) {
+            ForEach(FilterOption.allCases, id: \.self) { option in
+                let isSelected = appState.selectedKindFilter == option.kind
+                let isHovered = hoveredFilter == option
+                let activeColor = option.kind.map { OL.color(for: $0) } ?? Color.primary
+                let label = appState.t(option.labelKey)
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.14)) {
+                        appState.toggleKindFilter(option.kind)
+                    }
+                } label: {
+                    Text(label)
+                        .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                        .foregroundColor(isSelected ? activeColor : (isHovered ? .primary : OL.muted))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .background {
+                            let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            if isSelected {
+                                shape.fill(OL.rowSelection)
+                                    .shadow(color: .black.opacity(0.055), radius: 1.5, y: 0.5)
+                                    .overlay(shape.strokeBorder(OL.hairline.opacity(0.8), lineWidth: 0.75))
+                            } else if isHovered {
+                                shape.fill(OL.hover)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    withAnimation(.easeOut(duration: 0.12)) {
+                        if hovering {
+                            hoveredFilter = option
+                        } else if hoveredFilter == option {
+                            hoveredFilter = nil
+                        }
+                    }
+                }
+                .help(label)
+                .accessibilityLabel(Text(label))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .frame(height: 28)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(OL.fieldFill.opacity(0.65))
+        )
+        .padding(.horizontal, 10)
         .padding(.bottom, 8)
     }
 
@@ -108,7 +194,7 @@ public struct InboxSidebarView: View {
                 .foregroundColor(OL.muted)
             if filtering {
                 Button(appState.t("sidebar.reset")) {
-                    appState.searchQuery = ""
+                    appState.clearFilters()
                 }
                 .buttonStyle(.olSoft)
                 .padding(.top, 2)
@@ -118,48 +204,32 @@ public struct InboxSidebarView: View {
         .padding(.vertical, 32)
     }
 
-    private var bottomBar: some View {
-        HStack(spacing: 4) {
-            createActionButton("square.and.pencil", "kind.note", "action.new_note", "⌘N") {
-                appState.createNewNote()
-            }
-            createActionButton("scribble", "kind.sketch", "action.new_sketch", "⇧⌘D") {
-                appState.createNewSketch()
-            }
+    private func bottomBar(visibleCount: Int) -> some View {
+        let totalCount = appState.items.count
+        return HStack(spacing: 6) {
+            Text(countSummary(visible: visibleCount, total: totalCount))
+                .font(.system(size: 11.5))
+                .monospacedDigit()
+                .foregroundColor(OL.muted.opacity(0.9))
+                .lineLimit(1)
             Spacer(minLength: 4)
-            OLIconButton(systemName: "gearshape", helpText: appState.t("menu.settings")) {
+            OLIconButton(systemName: "gearshape", helpText: "\(appState.t("menu.settings")) (⌘,)") {
                 appState.onRequestOpenSettings?()
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 40)
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .frame(height: 38)
     }
 
-    private func createActionButton(
-        _ icon: String,
-        _ label: String,
-        _ hint: String,
-        _ shortcut: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button {
-            action()
-            if autoCollapseOnSelect && !appState.isSidebarCollapsed { appState.toggleSidebar() }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 12.5, weight: .medium))
-                Text(appState.t(label))
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .foregroundColor(.primary.opacity(0.82))
-            .padding(.horizontal, 9)
-            .frame(height: 28)
-            .contentShape(Rectangle())
+    private func countSummary(visible: Int, total: Int) -> String {
+        if filtering {
+            return String(format: appState.t("sidebar.count_filtered"), visible, total)
         }
-        .buttonStyle(LeafRowStyle())
-        .help("\(appState.t(hint)) (\(shortcut))")
-        .accessibilityLabel(Text(appState.t(hint)))
+        if !L10n.isChinese && total == 1 {
+            return appState.t("sidebar.count_one")
+        }
+        return String(format: appState.t("sidebar.count"), total)
     }
 
     private func cardRow(_ item: LeafItem) -> some View {

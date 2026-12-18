@@ -2,7 +2,7 @@
 
 <img src="docs/images/icon.png" alt="OneLeaf App Icon" width="96" />
 
-# 一页 · OneLeaf
+# OneLeaf
 
 **随手写，随手画，随手放。等想好了，再决定它们的去处。**
 
@@ -25,11 +25,11 @@
 
 ## 中文
 
-**OneLeaf（一页）** 是一款面向 macOS 13+（Apple Silicon）的极轻量、本地优先临时内容收件箱。完全使用原生 Swift / SwiftUI / AppKit / Core Graphics 构建，无第三方运行时依赖，体积仅约 2 MB。
+**OneLeaf** 是一款面向 macOS 13+（Apple Silicon）的极轻量、本地优先临时内容收件箱。完全使用原生 Swift / SwiftUI / AppKit / Core Graphics 构建，无第三方运行时依赖，体积仅约 2 MB。
 
 ### ✨ 核心特性
 
-- 📥 **统一内容收件箱** —— 文字、可编辑画板、图片与文件均作为独立卡片统一管理；自动生成标题与摘要、支持实时关键词搜索；自动复用并清理空白草稿。
+- 📥 **统一内容收件箱** —— 文字、可编辑画板、图片与文件均作为独立卡片统一管理；自动生成标题与摘要、支持按类型筛选与实时关键词搜索；自动复用并清理空白草稿。
 - ✍️ **随手写** —— 基于原生 `NSTextView` 的纯文本编辑，提供轻量 Markdown 视觉辅助（标题、粗体、引用、列表自动续写、可点击勾选任务清单 `⌘L`、代码块等宽显示、网址点击打开）；复制始终输出纯文本，完整恢复光标位置，支持拖出到访达。
 - 🎨 **随手画** —— 基于 Core Graphics 的原生轻量画板，即开即画；支持画笔、文字、箭头、矩形、橡皮擦、撤销/重做与 8 色精选调色板；绘图对象持久化保存，重启后继续编辑；拖出时自动裁剪多余空白并输出 2x 高清 PNG。
 - 📎 **随手放** —— 支持直接拖入主窗口，或在非输入态 `⌘V` 粘贴建卡（**绝不在后台监听剪贴板历史**）。拖入的文件和文件夹会复制进 OneLeaf 受管目录（单项上限 50 MB），删除卡片不会影响原文件。
@@ -170,7 +170,7 @@ rm -f ~/Library/Preferences/io.oneleaf.app.plist
 
 ### ✨ Features
 
-- 📥 **Unified Temporary Inbox** — Manage notes, editable sketches, images, and files as individual cards with automatic titles/summaries, instant keyword search, and automatic empty-draft cleanup.
+- 📥 **Unified Temporary Inbox** — Manage notes, editable sketches, images, and files as individual cards with automatic titles/summaries, type filtering, instant keyword search, and automatic empty-draft cleanup.
 - ✍️ **Write Freely** — Native `NSTextView` plain-text editor with subtle Markdown styling (headings, bold, blockquotes, list continuation, clickable checklists `⌘L`, monospace code, clickable links). Copying always outputs plain text; cursor state is restored across launches.
 - 🎨 **Sketch Freely** — Native Core Graphics vector canvas ready on open with pen, text, arrow, rectangle, eraser, undo/redo, and an 8-color palette. Objects stay editable across restarts and auto-crop whitespace to crisp 2x PNG on drag-out.
 - 📎 **Drop Freely** — Drag files directly into the window or press `⌘V` outside text input to create a card (**never monitors clipboard history in the background**). Imported files/folders are copied into OneLeaf's managed storage (50 MB per item); deleting a card never touches your original files.

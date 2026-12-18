@@ -85,7 +85,7 @@ func renderIcon(size: Int) -> CGImage {
     ctx.fillPath()
     ctx.restoreGState()
 
-    // Primary crisp ivory sheet ("一页" — OneLeaf)
+    // Primary crisp ivory sheet (OneLeaf)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.018), blur: s * 0.04, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.28))
     let sheetW = s * 0.46

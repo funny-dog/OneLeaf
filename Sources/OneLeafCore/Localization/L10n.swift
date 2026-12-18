@@ -13,20 +13,23 @@ public enum L10n {
     }
 
     private static let zhTable: [String: String] = [
-        "app.name": "一页",
+        "app.name": "OneLeaf",
         "app.tagline": "随手写，随手画，随手放",
         "image.unavailable": "无法显示这张图片",
         "action.drop": "松手添加到收件箱",
-        "sidebar.reset": "清除搜索",
+        "sidebar.reset": "清除筛选",
         "sidebar.no_results": "没有匹配的内容",
+        "filter.all": "全部",
+        "sidebar.count": "%d 项",
+        "sidebar.count_filtered": "%d / %d 项",
 
-        "menu.show": "显示 / 隐藏 一页",
+        "menu.show": "显示 / 隐藏 OneLeaf",
         "menu.new_note": "新建文字",
         "menu.new_sketch": "新建画板",
         "menu.settings": "偏好设置…",
         "menu.check_updates": "检查更新…",
         "menu.update_available": "更新到 %@…",
-        "menu.quit": "退出一页",
+        "menu.quit": "退出 OneLeaf",
 
         "kind.note": "文字",
         "kind.sketch": "画板",
@@ -62,7 +65,7 @@ public enum L10n {
         "toast.export_failed": "拖出失败：%@",
         "toast.save_failed": "保存失败：%@",
         "toast.action_failed": "操作失败：%@",
-        "toast.staged": "已添加到一页",
+        "toast.staged": "已添加到 OneLeaf",
 
         "sketch.tool.pen": "画笔",
         "sketch.tool.eraser": "橡皮",
@@ -89,7 +92,7 @@ public enum L10n {
         "save.failed_keep_open": "保持打开",
         "save.failed_discard_quit": "放弃更改并退出",
 
-        "settings.title": "一页 偏好设置",
+        "settings.title": "OneLeaf 偏好设置",
         "settings.shortcut.toggle_main": "唤起 / 隐藏主窗口",
         "settings.shortcut.recording": "请按组合键…",
         "settings.shortcut.unbound": "未绑定",
@@ -142,7 +145,7 @@ public enum L10n {
         "update.relaunch.launch_failed_kept_backup": "新版启动失败，旧版本备份保留在 %@/OneLeaf.old.app",
         "update.relaunch.version_mismatch": "更新包缺少版本信息，已放弃替换，原版本保持不变",
         "update.relaunch.version_mismatch_detail": "更新包版本与检查到的版本不一致，已放弃替换，原版本保持不变",
-        "update.relaunch.suspended": "上次更新尚未完成确认，本次更新已暂停；旧版本备份保留在 %@/OneLeaf.old.app，重新打开一页确认后会自动清理"
+        "update.relaunch.suspended": "上次更新尚未完成确认，本次更新已暂停；旧版本备份保留在 %@/OneLeaf.old.app，重新打开 OneLeaf 确认后会自动清理"
     ]
 
     private static let enTable: [String: String] = [
@@ -150,8 +153,12 @@ public enum L10n {
         "app.tagline": "Write, sketch, and drop freely.",
         "image.unavailable": "Image unavailable",
         "action.drop": "Drop to add to Inbox",
-        "sidebar.reset": "Clear search",
+        "sidebar.reset": "Clear filter",
         "sidebar.no_results": "No matches",
+        "filter.all": "All",
+        "sidebar.count_one": "1 item",
+        "sidebar.count": "%d items",
+        "sidebar.count_filtered": "%d of %d",
 
         "menu.show": "Show / Hide OneLeaf",
         "menu.new_note": "New Note",
