@@ -34,6 +34,12 @@ public struct LeafStorageLayout: Sendable {
         baseDirectory.appendingPathComponent(relativePath)
     }
 
+    /// Derives the sidecar formatting metadata relative path for a plain text note file.
+    public static func noteFormatRelativePath(for noteRelativePath: String) -> String {
+        let base = (noteRelativePath as NSString).deletingPathExtension
+        return "\(base).format.json"
+    }
+
     /// Strict containment check to guarantee OneLeaf NEVER deletes any external user file.
     public func isPathStrictlyInsideManagedStorage(_ candidate: URL) -> Bool {
         let resolvedBase = baseDirectory.resolvingSymlinksInPath().standardizedFileURL.path

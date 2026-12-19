@@ -9,8 +9,23 @@ public final class NoteSaveScheduler {
     public struct PendingSave: Equatable {
         public let itemId: UUID
         public let text: String
+        public let format: NoteFormatDocument?
         public let noteState: NoteEditorState
         public let generation: UInt64
+
+        public init(
+            itemId: UUID,
+            text: String,
+            format: NoteFormatDocument? = nil,
+            noteState: NoteEditorState,
+            generation: UInt64
+        ) {
+            self.itemId = itemId
+            self.text = text
+            self.format = format
+            self.noteState = noteState
+            self.generation = generation
+        }
     }
 
     private var pendingByItem: [UUID: PendingSave] = [:]
@@ -40,11 +55,16 @@ public final class NoteSaveScheduler {
         pendingByItem[itemId]
     }
 
-    public func schedule(itemId: UUID, text: String, noteState: NoteEditorState) {
+    public func schedule(
+        itemId: UUID,
+        text: String,
+        format: NoteFormatDocument? = nil,
+        noteState: NoteEditorState
+    ) {
         timersByItem[itemId]?.cancel()
         generationCounter &+= 1
         let gen = generationCounter
-        let entry = PendingSave(itemId: itemId, text: text, noteState: noteState, generation: gen)
+        let entry = PendingSave(itemId: itemId, text: text, format: format, noteState: noteState, generation: gen)
         pendingByItem[itemId] = entry
 
         let work = DispatchWorkItem { [weak self] in
@@ -55,12 +75,17 @@ public final class NoteSaveScheduler {
     }
 
     /// Retains the latest unsaved content after an immediate save failure without arming a noisy retry timer.
-    public func retainFailedSave(itemId: UUID, text: String, noteState: NoteEditorState) {
+    public func retainFailedSave(
+        itemId: UUID,
+        text: String,
+        format: NoteFormatDocument? = nil,
+        noteState: NoteEditorState
+    ) {
         timersByItem[itemId]?.cancel()
         timersByItem.removeValue(forKey: itemId)
         generationCounter &+= 1
         let gen = generationCounter
-        pendingByItem[itemId] = PendingSave(itemId: itemId, text: text, noteState: noteState, generation: gen)
+        pendingByItem[itemId] = PendingSave(itemId: itemId, text: text, format: format, noteState: noteState, generation: gen)
     }
 
     /// Synchronously commits all pending saves strictly ONCE and cancels all pending timers.

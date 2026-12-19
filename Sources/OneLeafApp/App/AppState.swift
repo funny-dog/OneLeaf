@@ -41,7 +41,6 @@ public struct UnsavedSketchDraft: Equatable {
 }
 
 public extension Notification.Name {
-    static let oneLeafToggleChecklist = Notification.Name("OneLeafToggleChecklist")
     static let oneLeafCommitActiveEditors = Notification.Name("OneLeafCommitActiveEditors")
     static let oneLeafFocusSearch = Notification.Name("OneLeafFocusSearch")
     static let oneLeafRenameActiveItem = Notification.Name("OneLeafRenameActiveItem")
@@ -67,6 +66,8 @@ public final class AppState: ObservableObject {
     @Published public var toast: ToastMessage? = nil
     @Published public var statusRefreshToken: Int = 0
     @Published public var hotkeyRegistrationFailed: Bool = false
+
+    public let noteFormatController = NoteFormatController()
 
     public var onSettingsChanged: ((AppSettings) -> Void)?
     public var onShortcutRecordingChanged: ((Bool) -> Void)?
@@ -183,6 +184,7 @@ public final class AppState: ObservableObject {
             try repository.updateNoteText(
                 itemId: entry.itemId,
                 text: entry.text,
+                format: entry.format,
                 noteState: entry.noteState,
                 touchUpdatedAt: true
             )
@@ -312,6 +314,10 @@ public final class AppState: ObservableObject {
 
     // MARK: - Editing Notes & Sketches
 
+    public func noteContentResult(for itemId: UUID) -> LeafContentLoadResult<NoteLoadedContent> {
+        repository.readNoteContentResult(for: itemId)
+    }
+
     public func noteTextResult(for itemId: UUID) -> LeafContentLoadResult<String> {
         repository.readNoteTextResult(for: itemId)
     }
@@ -327,27 +333,46 @@ public final class AppState: ObservableObject {
         noteSaveScheduler.pendingSave(for: itemId)
     }
 
-    public func isNoteTextDirty(itemId: UUID, currentText: String) -> Bool {
+    public func isNoteDirty(itemId: UUID, currentText: String, currentFormat: NoteFormatDocument?) -> Bool {
         if noteSaveScheduler.hasPendingSave(for: itemId) {
             return true
         }
-        return repository.cachedNoteText(for: itemId) != currentText
+        if repository.cachedNoteText(for: itemId) != currentText {
+            return true
+        }
+        return !NoteFormatDocument.semanticallyEqual(repository.cachedNoteFormat(for: itemId), currentFormat)
     }
 
-    public func updateNoteText(itemId: UUID, text: String, noteState: NoteEditorState) {
-        noteSaveScheduler.schedule(itemId: itemId, text: text, noteState: noteState)
+    public func updateNoteText(
+        itemId: UUID,
+        text: String,
+        format: NoteFormatDocument?,
+        noteState: NoteEditorState
+    ) {
+        noteSaveScheduler.schedule(itemId: itemId, text: text, format: format, noteState: noteState)
     }
 
     @discardableResult
-    public func saveNoteImmediately(itemId: UUID, text: String, noteState: NoteEditorState) -> Bool {
+    public func saveNoteImmediately(
+        itemId: UUID,
+        text: String,
+        format: NoteFormatDocument?,
+        noteState: NoteEditorState
+    ) -> Bool {
         noteSaveScheduler.cancel(itemId: itemId)
         do {
-            try repository.updateNoteText(itemId: itemId, text: text, noteState: noteState, touchUpdatedAt: true)
+            try repository.updateNoteText(
+                itemId: itemId,
+                text: text,
+                format: format,
+                noteState: noteState,
+                touchUpdatedAt: true
+            )
             lastSaveErrorMessage = nil
             reloadFromRepository()
             return true
         } catch {
-            noteSaveScheduler.retainFailedSave(itemId: itemId, text: text, noteState: noteState)
+            noteSaveScheduler.retainFailedSave(itemId: itemId, text: text, format: format, noteState: noteState)
             lastSaveErrorMessage = error.localizedDescription
             showErrorToast(t("toast.save_failed"), error: error)
             return false

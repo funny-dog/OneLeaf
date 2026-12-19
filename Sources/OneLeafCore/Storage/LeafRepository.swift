@@ -39,11 +39,23 @@ public enum LeafContentLoadResult<T: Equatable & Sendable>: Equatable, Sendable 
     }
 }
 
+/// Paired plain-text body and optional validated sidecar formatting metadata.
+public struct NoteLoadedContent: Equatable, Sendable {
+    public let text: String
+    public let format: NoteFormatDocument?
+
+    public init(text: String, format: NoteFormatDocument? = nil) {
+        self.text = text
+        self.format = format
+    }
+}
+
 public final class LeafRepository {
     public let layout: LeafStorageLayout
     public private(set) var manifest: LeafManifest
 
     private var noteTextCache: [UUID: String] = [:]
+    private var noteFormatCache: [UUID: NoteFormatDocument] = [:]
     private var sketchTextCache: [UUID: String] = [:]
 
     private let encoder: JSONEncoder
@@ -66,6 +78,7 @@ public final class LeafRepository {
 
     public func load() throws {
         noteTextCache.removeAll()
+        noteFormatCache.removeAll()
         sketchTextCache.removeAll()
 
         let fm = FileManager.default
@@ -81,6 +94,9 @@ public final class LeafRepository {
             if item.kind == .note {
                 if case .loaded(let text) = readNoteTextFromDisk(item) {
                     noteTextCache[item.id] = text
+                    if let format = readNoteFormatFromDisk(item, matching: text) {
+                        noteFormatCache[item.id] = format
+                    }
                 }
             } else if item.kind == .sketch {
                 if case .loaded(let doc) = readSketchDocumentFromDisk(item) {
@@ -185,23 +201,53 @@ public final class LeafRepository {
         return try createNote(initialText: initialText)
     }
 
-    /// Strict load API distinguishing loaded text vs missing file vs unreadable/corrupted UTF-8.
-    public func readNoteTextResult(for itemId: UUID) -> LeafContentLoadResult<String> {
+    /// Loads both plain text and validated sidecar formatting metadata.
+    /// Corrupted or mismatched format metadata silently falls back to plain text (`format == nil`).
+    public func readNoteContentResult(for itemId: UUID) -> LeafContentLoadResult<NoteLoadedContent> {
         guard let item = item(for: itemId) else {
             return .missing(path: itemId.uuidString)
         }
-        let diskResult = readNoteTextFromDisk(item)
-        if case .loaded(let text) = diskResult {
+        switch readNoteTextFromDisk(item) {
+        case .loaded(let text):
             noteTextCache[itemId] = text
-        } else {
+            let format = readNoteFormatFromDisk(item, matching: text)
+            if let format {
+                noteFormatCache[itemId] = format
+            } else {
+                noteFormatCache.removeValue(forKey: itemId)
+            }
+            return .loaded(NoteLoadedContent(text: text, format: format))
+        case .missing(let path):
             noteTextCache.removeValue(forKey: itemId)
+            noteFormatCache.removeValue(forKey: itemId)
+            return .missing(path: path)
+        case .unreadable(let path, let reason):
+            noteTextCache.removeValue(forKey: itemId)
+            noteFormatCache.removeValue(forKey: itemId)
+            return .unreadable(path: path, reason: reason)
         }
-        return diskResult
+    }
+
+    /// Strict load API distinguishing loaded text vs missing file vs unreadable/corrupted UTF-8.
+    public func readNoteTextResult(for itemId: UUID) -> LeafContentLoadResult<String> {
+        switch readNoteContentResult(for: itemId) {
+        case .loaded(let content):
+            return .loaded(content.text)
+        case .missing(let path):
+            return .missing(path: path)
+        case .unreadable(let path, let reason):
+            return .unreadable(path: path, reason: reason)
+        }
     }
 
     /// Returns the last successfully loaded/saved text in cache without touching disk.
     public func cachedNoteText(for itemId: UUID) -> String? {
         noteTextCache[itemId]
+    }
+
+    /// Returns the last successfully loaded/saved validated format in cache without touching disk.
+    public func cachedNoteFormat(for itemId: UUID) -> NoteFormatDocument? {
+        noteFormatCache[itemId]
     }
 
     /// Convenience accessor for display/export when caller also checks or handles load results.
@@ -229,9 +275,27 @@ public final class LeafRepository {
         }
     }
 
+    private func readNoteFormatFromDisk(_ item: LeafItem, matching text: String) -> NoteFormatDocument? {
+        guard let rel = item.managedRelativePath, !rel.isEmpty else {
+            return nil
+        }
+        let formatRel = LeafStorageLayout.noteFormatRelativePath(for: rel)
+        let formatURL = layout.url(forRelativePath: formatRel)
+        guard FileManager.default.fileExists(atPath: formatURL.path) else {
+            return nil
+        }
+        guard let data = try? Data(contentsOf: formatURL),
+              let doc = try? decoder.decode(NoteFormatDocument.self, from: data),
+              doc.isValid(for: text) else {
+            return nil
+        }
+        return doc
+    }
+
     public func updateNoteText(
         itemId: UUID,
         text: String,
+        format: NoteFormatDocument? = nil,
         noteState: NoteEditorState? = nil,
         touchUpdatedAt: Bool = true
     ) throws {
@@ -242,6 +306,24 @@ public final class LeafRepository {
         manifest.items[index].managedRelativePath = rel
         let url = layout.url(forRelativePath: rel)
         try text.write(to: url, atomically: true, encoding: .utf8)
+
+        let formatRel = LeafStorageLayout.noteFormatRelativePath(for: rel)
+        let formatURL = layout.url(forRelativePath: formatRel)
+        let effectiveFormat = format.flatMap {
+            NoteFormatDocument.build(
+                for: text,
+                paragraphStyles: $0.paragraphStyles,
+                characterStyles: $0.characterStyles
+            )
+        }
+        if let effectiveFormat {
+            let formatData = try encoder.encode(effectiveFormat)
+            try formatData.write(to: formatURL, options: [.atomic])
+            noteFormatCache[itemId] = effectiveFormat
+        } else {
+            layout.safelyRemoveManagedRelativePath(formatRel)
+            noteFormatCache.removeValue(forKey: itemId)
+        }
 
         let derived = MarkdownAssist.deriveNoteTitleAndSummary(from: text)
         manifest.items[index].autoTitle = derived.title
@@ -603,9 +685,13 @@ public final class LeafRepository {
                     layout.safelyRemoveManagedRelativePath((rel as NSString).deletingLastPathComponent)
                 } else {
                     layout.safelyRemoveManagedRelativePath(rel)
+                    if item.kind == .note {
+                        layout.safelyRemoveManagedRelativePath(LeafStorageLayout.noteFormatRelativePath(for: rel))
+                    }
                 }
             }
             noteTextCache.removeValue(forKey: item.id)
+            noteFormatCache.removeValue(forKey: item.id)
             sketchTextCache.removeValue(forKey: item.id)
         }
 

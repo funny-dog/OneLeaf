@@ -143,12 +143,11 @@ public struct MainWorkspaceView: View {
 
             if let active = appState.activeItem {
                 if active.kind == .note {
-                    OLIconButton(
-                        systemName: "checklist",
-                        helpText: "\(appState.t("action.toggle_checklist")) (⌘L)"
-                    ) {
-                        NotificationCenter.default.post(name: .oneLeafToggleChecklist, object: active.id)
-                    }
+                    NoteFormatToolbarButton(
+                        appState: appState,
+                        controller: appState.noteFormatController,
+                        itemId: active.id
+                    )
                 }
                 OLIconButton(
                     systemName: "trash",
