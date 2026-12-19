@@ -66,8 +66,10 @@ public final class AppState: ObservableObject {
     @Published public var pendingDeleteId: UUID? = nil
     @Published public var toast: ToastMessage? = nil
     @Published public var statusRefreshToken: Int = 0
+    @Published public var hotkeyRegistrationFailed: Bool = false
 
     public var onSettingsChanged: ((AppSettings) -> Void)?
+    public var onShortcutRecordingChanged: ((Bool) -> Void)?
     public var onRequestHideMainWindow: (() -> Void)?
     public var onRequestOpenSettings: (() -> Void)?
 

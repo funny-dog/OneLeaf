@@ -38,6 +38,14 @@ public final class AppCoordinator: NSObject, NSWindowDelegate {
         appState.onSettingsChanged = { [weak self] newSettings in
             self?.applySettings(newSettings)
         }
+        appState.onShortcutRecordingChanged = { [weak self] isRecording in
+            guard let self else { return }
+            if isRecording {
+                self.hotkeyManager.unregisterAll()
+            } else {
+                self.applyHotkey(settings: self.appState.settings)
+            }
+        }
         appState.onRequestHideMainWindow = { [weak self] in
             self?.hideMainWindow(restorePreviousApp: true)
         }
@@ -135,7 +143,16 @@ public final class AppCoordinator: NSObject, NSWindowDelegate {
         hotkeyManager.onToggleMain = { [weak self] in
             self?.toggleMainWindow()
         }
-        hotkeyManager.apply(settings: appState.settings)
+        applyHotkey(settings: appState.settings)
+    }
+
+    private func applyHotkey(settings: AppSettings) {
+        let state = hotkeyManager.apply(settings: settings)
+        if case .failed = state {
+            appState.hotkeyRegistrationFailed = true
+        } else {
+            appState.hotkeyRegistrationFailed = false
+        }
     }
 
     // MARK: - Main Floating Panel
@@ -326,6 +343,7 @@ public final class AppCoordinator: NSObject, NSWindowDelegate {
             saveMainPanelFrameImmediately()
         } else if window === settingsWindow {
             settingsWindow = nil
+            applyHotkey(settings: appState.settings)
         }
     }
 
@@ -368,7 +386,7 @@ public final class AppCoordinator: NSObject, NSWindowDelegate {
     }
 
     private func applySettings(_ newSettings: AppSettings) {
-        hotkeyManager.apply(settings: newSettings)
+        applyHotkey(settings: newSettings)
         UpdateChecker.shared.configureAutomaticUpdates(enabled: newSettings.automaticallyCheckAndInstallUpdates)
     }
 

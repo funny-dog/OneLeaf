@@ -14,6 +14,42 @@ public struct KeyShortcut: Codable, Equatable, Sendable {
     /// Default main toggle shortcut: Option + Space
     public static let defaultToggleMain = KeyShortcut(keyCode: 49, modifiers: 2048)
 
+    private static let nonShiftModifierMask: UInt32 = 256 | 2048 | 4096 // cmdKey | optionKey | controlKey
+
+    private static let functionKeyNames: [UInt32: String] = [
+        122: "F1",
+        120: "F2",
+        99: "F3",
+        118: "F4",
+        96: "F5",
+        97: "F6",
+        98: "F7",
+        100: "F8",
+        101: "F9",
+        109: "F10",
+        103: "F11",
+        111: "F12",
+        105: "F13",
+        107: "F14",
+        113: "F15",
+        106: "F16",
+        64: "F17",
+        79: "F18",
+        80: "F19",
+        90: "F20"
+    ]
+
+    public static func isFunctionKey(_ code: UInt32) -> Bool {
+        functionKeyNames[code] != nil
+    }
+
+    public static func isValidGlobalShortcut(keyCode: UInt32, modifiers: UInt32) -> Bool {
+        if (modifiers & nonShiftModifierMask) != 0 {
+            return true
+        }
+        return isFunctionKey(keyCode)
+    }
+
     public var displayString: String {
         var parts = ""
         if (modifiers & 4096) != 0 { parts += "⌃" }
@@ -25,6 +61,9 @@ public struct KeyShortcut: Codable, Equatable, Sendable {
     }
 
     public static func keyCodeName(_ code: UInt32) -> String {
+        if let fName = functionKeyNames[code] {
+            return fName
+        }
         switch code {
         case 0: return "A"
         case 1: return "S"

@@ -18,18 +18,35 @@ public struct SettingsView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(spacing: 0) {
-                row("settings.shortcut.toggle_main") {
-                    ShortcutRecorderView(
-                        shortcut: appState.settings.toggleMainShortcut,
-                        placeholder: appState.t("settings.shortcut.unbound"),
-                        recordingText: appState.t("settings.shortcut.recording"),
-                        onChange: { newShortcut in
-                            appState.updateSettings { $0.toggleMainShortcut = newShortcut }
-                        }
-                    )
-                    .frame(width: 152, height: 24)
-                    .accessibilityLabel(Text(appState.t("settings.shortcut.toggle_main")))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 12) {
+                        Text(appState.t("settings.shortcut.toggle_main"))
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer(minLength: 4)
+                        ShortcutRecorderView(
+                            shortcut: appState.settings.toggleMainShortcut,
+                            placeholder: appState.t("settings.shortcut.unbound"),
+                            recordingText: appState.t("settings.shortcut.recording"),
+                            onChange: { newShortcut in
+                                appState.updateSettings { $0.toggleMainShortcut = newShortcut }
+                            },
+                            onRecordingChanged: { isRecording in
+                                appState.onShortcutRecordingChanged?(isRecording)
+                            }
+                        )
+                        .frame(width: 152, height: 24)
+                        .accessibilityLabel(Text(appState.t("settings.shortcut.toggle_main")))
+                    }
+                    if appState.hotkeyRegistrationFailed, appState.settings.toggleMainShortcut != nil {
+                        Text(appState.t("settings.shortcut.conflict"))
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Color(nsColor: NSColor(hex: 0xBD3536)))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(minHeight: 50)
                 LeafDivider()
                 row("settings.data_folder") {
                     Button(appState.t("settings.open_data_folder")) {
@@ -176,27 +193,33 @@ private struct ShortcutRecorderView: NSViewRepresentable {
     let placeholder: String
     let recordingText: String
     let onChange: (KeyShortcut?) -> Void
+    let onRecordingChanged: (Bool) -> Void
 
     func makeNSView(context: Context) -> ShortcutRecorderNSView {
         let view = ShortcutRecorderNSView()
         view.onChange = onChange
+        view.onRecordingChanged = onRecordingChanged
         view.configure(shortcut: shortcut, placeholder: placeholder, recordingText: recordingText)
         return view
     }
 
     func updateNSView(_ nsView: ShortcutRecorderNSView, context: Context) {
         nsView.onChange = onChange
+        nsView.onRecordingChanged = onRecordingChanged
         nsView.configure(shortcut: shortcut, placeholder: placeholder, recordingText: recordingText)
     }
 }
 
 private final class ShortcutRecorderNSView: NSView {
     var onChange: ((KeyShortcut?) -> Void)?
+    var onRecordingChanged: ((Bool) -> Void)?
 
     private var currentShortcut: KeyShortcut?
     private var placeholder: String = ""
     private var recordingText: String = ""
     private var isRecording = false
+    private var keyMonitor: Any?
+    private var resignKeyObserver: NSObjectProtocol?
 
     private let button = NSButton(title: "", target: nil, action: nil)
     private let clearButton = NSButton(title: "×", target: nil, action: nil)
@@ -234,6 +257,20 @@ private final class ShortcutRecorderNSView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    deinit {
+        stopMonitoring()
+        if isRecording {
+            onRecordingChanged?(false)
+        }
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil, isRecording {
+            setRecording(false, restoreHotkey: true)
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
     func configure(shortcut: KeyShortcut?, placeholder: String, recordingText: String) {
         self.currentShortcut = shortcut
         self.placeholder = placeholder
@@ -253,18 +290,79 @@ private final class ShortcutRecorderNSView: NSView {
     }
 
     @objc private func toggleRecord() {
-        isRecording.toggle()
         if isRecording {
+            setRecording(false, restoreHotkey: true)
+        } else {
             window?.makeFirstResponder(self)
+            setRecording(true, restoreHotkey: false)
+        }
+    }
+
+    @objc private func clearShortcut() {
+        setRecording(false, restoreHotkey: false)
+        currentShortcut = nil
+        refreshLabels()
+        onChange?(nil)
+    }
+
+    private func setRecording(_ recording: Bool, restoreHotkey: Bool) {
+        guard isRecording != recording else { return }
+        isRecording = recording
+        if recording {
+            startMonitoring()
+            onRecordingChanged?(true)
+        } else {
+            stopMonitoring()
+            if restoreHotkey {
+                onRecordingChanged?(false)
+            }
         }
         refreshLabels()
     }
 
-    @objc private func clearShortcut() {
-        isRecording = false
-        currentShortcut = nil
-        refreshLabels()
-        onChange?(nil)
+    private func startMonitoring() {
+        stopMonitoring()
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.isRecording else { return event }
+            self.handleRecordingKeyEvent(event)
+            return nil
+        }
+        if let window {
+            resignKeyObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.didResignKeyNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                self?.setRecording(false, restoreHotkey: true)
+            }
+        }
+    }
+
+    private func stopMonitoring() {
+        if let monitor = keyMonitor {
+            NSEvent.removeMonitor(monitor)
+            keyMonitor = nil
+        }
+        if let observer = resignKeyObserver {
+            NotificationCenter.default.removeObserver(observer)
+            resignKeyObserver = nil
+        }
+    }
+
+    private func handleRecordingKeyEvent(_ event: NSEvent) {
+        if event.keyCode == 53 {
+            setRecording(false, restoreHotkey: true)
+            return
+        }
+        let mods = carbonModifiers(from: event.modifierFlags)
+        guard KeyShortcut.isValidGlobalShortcut(keyCode: UInt32(event.keyCode), modifiers: mods) else {
+            NSSound.beep()
+            return
+        }
+        let sc = KeyShortcut(keyCode: UInt32(event.keyCode), modifiers: mods)
+        currentShortcut = sc
+        setRecording(false, restoreHotkey: false)
+        onChange?(sc)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -272,21 +370,7 @@ private final class ShortcutRecorderNSView: NSView {
             super.keyDown(with: event)
             return
         }
-        if event.keyCode == 53 {
-            isRecording = false
-            refreshLabels()
-            return
-        }
-        let mods = carbonModifiers(from: event.modifierFlags)
-        guard (mods & UInt32(cmdKey | optionKey | controlKey)) != 0 else {
-            NSSound.beep()
-            return
-        }
-        let sc = KeyShortcut(keyCode: UInt32(event.keyCode), modifiers: mods)
-        currentShortcut = sc
-        isRecording = false
-        refreshLabels()
-        onChange?(sc)
+        handleRecordingKeyEvent(event)
     }
 
     private func carbonModifiers(from flags: NSEvent.ModifierFlags) -> UInt32 {

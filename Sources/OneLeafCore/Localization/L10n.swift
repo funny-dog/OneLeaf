@@ -94,8 +94,9 @@ public enum L10n {
 
         "settings.title": "OneLeaf 偏好设置",
         "settings.shortcut.toggle_main": "唤起 / 隐藏主窗口",
-        "settings.shortcut.recording": "请按组合键…",
+        "settings.shortcut.recording": "请按快捷键…",
         "settings.shortcut.unbound": "未绑定",
+        "settings.shortcut.conflict": "该快捷键已被系统或其他应用占用，请更换。",
         "settings.data_folder": "本地数据目录",
         "settings.open_data_folder": "在访达中打开…",
         "settings.updates.title": "软件更新",
@@ -233,6 +234,7 @@ public enum L10n {
         "settings.shortcut.toggle_main": "Show / Hide Main Window",
         "settings.shortcut.recording": "Press shortcut…",
         "settings.shortcut.unbound": "Not Set",
+        "settings.shortcut.conflict": "This shortcut is in use by macOS or another app. Please choose another.",
         "settings.data_folder": "Local Data Folder",
         "settings.open_data_folder": "Reveal in Finder…",
         "settings.updates.title": "Software Updates",

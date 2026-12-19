@@ -179,4 +179,28 @@ final class DataSafetyRegressionTests: XCTestCase {
         XCTAssertEqual(repo.settings.toggleMainShortcut, .defaultToggleMain)
         XCTAssertFalse(repo.settings.automaticallyCheckAndInstallUpdates)
     }
+
+    func testKeyShortcutValidationAndFunctionKeyNames() {
+        // Standalone F1-F20 function keys are valid global shortcuts and have display names
+        let functionKeySamples: [(UInt32, String)] = [
+            (122, "F1"), (96, "F5"), (109, "F10"), (111, "F12"),
+            (105, "F13"), (106, "F16"), (64, "F17"), (90, "F20")
+        ]
+        for (code, expectedName) in functionKeySamples {
+            XCTAssertTrue(KeyShortcut.isFunctionKey(code))
+            XCTAssertTrue(KeyShortcut.isValidGlobalShortcut(keyCode: code, modifiers: 0))
+            XCTAssertTrue(KeyShortcut.isValidGlobalShortcut(keyCode: code, modifiers: 512)) // Shift + F*
+            XCTAssertEqual(KeyShortcut.keyCodeName(code), expectedName)
+            XCTAssertEqual(KeyShortcut(keyCode: code, modifiers: 0).displayString, expectedName)
+        }
+
+        // Regular keys require Command, Option, or Control (Shift alone is rejected)
+        XCTAssertFalse(KeyShortcut.isFunctionKey(49)) // Space
+        XCTAssertFalse(KeyShortcut.isValidGlobalShortcut(keyCode: 49, modifiers: 0))
+        XCTAssertFalse(KeyShortcut.isValidGlobalShortcut(keyCode: 49, modifiers: 512)) // Shift only
+        XCTAssertFalse(KeyShortcut.isValidGlobalShortcut(keyCode: 0, modifiers: 0))   // A
+        XCTAssertTrue(KeyShortcut.isValidGlobalShortcut(keyCode: 49, modifiers: 2048)) // Option + Space
+        XCTAssertTrue(KeyShortcut.isValidGlobalShortcut(keyCode: 0, modifiers: 256))   // Command + A
+        XCTAssertTrue(KeyShortcut.isValidGlobalShortcut(keyCode: 0, modifiers: 4096))  // Control + A
+    }
 }

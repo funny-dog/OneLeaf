@@ -5,6 +5,12 @@ import OneLeafCore
 /// Registers the global show/hide shortcut using Carbon's RegisterEventHotKey.
 /// Does NOT require Accessibility or Input Monitoring permissions on macOS.
 public final class GlobalHotkeyManager {
+    public enum RegistrationState: Equatable {
+        case unbound
+        case registered(KeyShortcut)
+        case failed(shortcut: KeyShortcut, status: OSStatus)
+    }
+
     private static let signature: OSType = 0x4F4C4648 // 'OLFH'
     private static let toggleMainId: UInt32 = 1
 
@@ -24,9 +30,10 @@ public final class GlobalHotkeyManager {
         }
     }
 
-    public func apply(settings: AppSettings) {
+    @discardableResult
+    public func apply(settings: AppSettings) -> RegistrationState {
         unregisterAll()
-        guard let shortcut = settings.toggleMainShortcut else { return }
+        guard let shortcut = settings.toggleMainShortcut else { return .unbound }
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: Self.signature, id: Self.toggleMainId)
         let status = RegisterEventHotKey(
@@ -39,7 +46,9 @@ public final class GlobalHotkeyManager {
         )
         if status == noErr, let ref = ref {
             hotKeyRef = ref
+            return .registered(shortcut)
         }
+        return .failed(shortcut: shortcut, status: status)
     }
 
     public func unregisterAll() {
