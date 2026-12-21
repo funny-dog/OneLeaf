@@ -124,6 +124,8 @@ private struct NativeNoteEditorView: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 26, height: 22)
+        textView.minSize = NSSize(width: 0, height: 0)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
@@ -436,6 +438,8 @@ final class LeafTextView: NSTextView {
         delete(sender)
     }
 
+    private static let legacyStringPasteboardType = NSPasteboard.PasteboardType("NSStringPboardType")
+
     /// Intercept pasted images or file URLs -> create independent inbox cards without interrupting text editing.
     /// Text pastes always strip external RTF/HTML/font/attachment styling.
     override func paste(_ sender: Any?) {
@@ -451,9 +455,40 @@ final class LeafTextView: NSTextView {
         pasteAsPlainText(sender)
     }
 
+    override func pasteAsPlainText(_ sender: Any?) {
+        let pb = NSPasteboard.general
+        guard let text = Self.extractPlainText(from: pb, includeURLFallback: true) else { return }
+        _ = insertPlainText(text)
+    }
+
     override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
-        guard type == .string else { return false }
-        return super.readSelection(from: pboard, type: .string)
+        // AppKit's NSTextView paste/drag pipeline uses legacy "NSStringPboardType" alongside ".string".
+        guard type == .string || type == Self.legacyStringPasteboardType else { return false }
+        guard let text = Self.extractPlainText(from: pboard, includeURLFallback: false) else { return false }
+        return insertPlainText(text)
+    }
+
+    private static func extractPlainText(from pb: NSPasteboard, includeURLFallback: Bool) -> String? {
+        if let str = pb.string(forType: .string), !str.isEmpty {
+            return str
+        }
+        if let legacy = pb.string(forType: legacyStringPasteboardType), !legacy.isEmpty {
+            return legacy
+        }
+        if includeURLFallback, let urlStr = pb.string(forType: .URL), !urlStr.isEmpty {
+            return urlStr
+        }
+        return nil
+    }
+
+    private func insertPlainText(_ text: String) -> Bool {
+        guard !text.isEmpty else { return false }
+        let range = selectedRange()
+        guard shouldChangeText(in: range, replacementString: text) else { return false }
+        replaceCharacters(in: range, with: text)
+        didChangeText()
+        scrollRangeToVisible(selectedRange())
+        return true
     }
 
     override func clicked(onLink link: Any, at charIndex: Int) {
